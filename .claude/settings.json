@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "PowerShell(npx tsc -p tsconfig.json --noEmit; Write-Output \"TSC_EXIT=$LASTEXITCODE\")",
-      "PowerShell(npm run test:mock; Write-Output \"MOCK_EXIT=$LASTEXITCODE\")"
-    ]
-  }
-}
