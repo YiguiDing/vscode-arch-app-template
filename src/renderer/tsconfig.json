@@ -1,0 +1,7 @@
+{
+  // Editor entry point: VS Code only auto-discovers files named tsconfig.json,
+  // so renderer files would otherwise fall into the inferred project (no paths,
+  // no vite/client types -> bogus "cannot find module vs/..." errors).
+  // Build/typecheck scripts keep using ../../tsconfig.web.json explicitly.
+  "extends": "../../tsconfig.web.json"
+}

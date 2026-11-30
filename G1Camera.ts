@@ -262,6 +262,9 @@ export class G1Camera extends Driver<G1CommandArgs, ParsedResponse> {
      * @param port 相机端口，默认 8888
      */
     connect(host: string, port: number = DEFAULT_PORT): Promise<void> {
+        if (this.isDisposed) {
+            return Promise.reject(new Error('G1Camera disposed'));
+        }
         return new Promise((resolve, reject) => {
             // Detach any previous connection
             this.detachStream();

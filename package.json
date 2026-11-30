@@ -3,20 +3,34 @@
   "version": "1.0.0",
   "description": "G1 Camera Control Protocol Client",
   "author": "G1",
-  "main": "dist-electron/electron/main.js",
+  "main": "dist/main/main.js",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
-    "start": "npx ts-node index.ts",
-    "build": "npx tsc --noEmit",
-    "compile": "npx tsc -p tsconfig.electron.json && npx tsc -p tsconfig.ui.json",
-    "dev": "npm run compile && electron .",
+    "setup": "powershell -ExecutionPolicy Bypass -File scripts/setup-vendor.ps1",
+    "predev": "node -e \"require('fs').existsSync('vendor/vscode/src/vs/base/common/event.ts')||(console.error('缺少 vendor/vscode,请先 npm run setup'),process.exit(1))\"",
+    "start": "npx tsx index.ts",
+    "build": "npx tsc -p tsconfig.json --noEmit && npx vue-tsc -p tsconfig.web.json --noEmit",
+    "compile": "vite build",
+    "dev": "vite",
     "smoke": "npm run compile && electron . --smoke",
+    "test:mock": "npx tsx scripts/mock-camera-test.ts",
+    "test:proto": "npx tsx scripts/verify-packets.ts && npx tsx scripts/verify-responses.ts && npx tsx selfTest.ts",
+    "mock": "npx tsx scripts/mock-camera-server.ts",
     "dist": "npm run compile && electron-builder --win"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^22.20.7",
+    "@vitejs/plugin-vue": "^6.0.11",
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
-    "typescript": "^5.0.0"
+    "tsx": "^4.23.15",
+    "typescript": "~5.9",
+    "vite": "^7.3.8",
+    "vite-plugin-electron": "^1.2.0",
+    "vue": "^3.5.46",
+    "vue-tsc": "^3.3.14"
   },
   "build": {
     "appId": "com.g1.cameracontrol",
@@ -25,8 +39,7 @@
       "output": "release"
     },
     "files": [
-      "dist-electron/**/*",
-      "ui/**/*"
+      "dist/**/*"
     ],
     "win": {
       "target": [

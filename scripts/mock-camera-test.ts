@@ -16,7 +16,10 @@ function buildResponse(cmdWord: number, dataType: number, data: number[]): Buffe
     return Buffer.concat([before, Buffer.from([crc8(before)])]);
 }
 
+let serverSawClose = false;
+
 const server = net.createServer((sock) => {
+    sock.on('close', () => { serverSawClose = true; });
     let buf = Buffer.alloc(0);
     sock.on('data', (chunk) => {
         buf = Buffer.concat([buf, chunk]);
@@ -67,6 +70,8 @@ server.listen(0, '127.0.0.1', async () => {
     console.log(`mock camera listening on 127.0.0.1:${addr.port}`);
 
     const camera = new G1Camera(3000);
+    const connectionEvents: boolean[] = [];
+    camera.onDidChangeConnection((connected) => connectionEvents.push(connected));
     try {
         await camera.connect('127.0.0.1', addr.port);
 
@@ -109,6 +114,34 @@ server.listen(0, '127.0.0.1', async () => {
         } catch (err) {
             assert(false, `G1ProtocolError check threw: ${err instanceof Error ? err.message : err}`);
         }
+
+        // ---- dispose 语义断言(Disposable 机制) ----
+        camera.dispose();
+
+        assert(!camera.isConnected(), 'after dispose: isConnected() === false');
+        assert(camera.isDisposed, 'after dispose: isDisposed === true');
+
+        try {
+            await camera.getParam(0x00);
+            assert(false, 'getParam after dispose should reject');
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            assert(/disposed/i.test(msg), `getParam after dispose rejects with "disposed": "${msg}"`);
+        }
+
+        // 事件序列:connect 时 true,dispose 时 false
+        assert(
+            connectionEvents.length === 2 && connectionEvents[0] === true && connectionEvents[1] === false,
+            `connection events = [true, false] (got [${connectionEvents.join(', ')}])`
+        );
+
+        // mock server 端 socket 应已被 destroy
+        await new Promise((r) => setTimeout(r, 100));
+        assert(serverSawClose, 'mock server saw socket close after dispose');
+
+        // 再次 dispose 幂等,不再产生事件
+        camera.dispose();
+        assert(connectionEvents.length === 2, `double dispose is idempotent (still 2 events, got ${connectionEvents.length})`);
     } catch (err) {
         console.error('TEST ERROR:', err instanceof Error ? err.message : err);
         process.exitCode = 1;

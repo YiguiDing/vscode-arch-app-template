@@ -28,6 +28,13 @@ body {
     overflow: hidden;
 }
 
+#app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
 /* ---- 顶栏 ---- */
 
 .toolbar {
@@ -66,7 +73,7 @@ body {
     outline: none;
 }
 .connect-panel input:focus { border-color: var(--accent); }
-#port-input { width: 80px; }
+.connect-panel input[type="number"] { width: 80px; }
 
 /* ---- 按钮 ---- */
 

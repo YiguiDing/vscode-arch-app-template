@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client"]
+  },
+  "include": [
+    "src/renderer/**/*",
+    "src/renderer/**/*.vue",
+    "src/shared/**/*.ts",
+    "src/shims/**/*.ts",
+    "vendor/vscode/src/typings/*.d.ts"
+  ]
+}

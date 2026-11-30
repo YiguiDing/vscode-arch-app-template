@@ -1,14 +1,19 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2020",
-    "module": "commonjs",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "outDir": "./dist",
-    "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["index.ts"]
+  "include": [
+    "src/main/**/*.ts",
+    "src/preload/**/*.ts",
+    "src/shared/**/*.ts",
+    "src/shims/**/*.ts",
+    "scripts/**/*.ts",
+    "index.ts",
+    "selfTest.ts",
+    "Driver.ts",
+    "G1Camera.ts",
+    "vite.config.ts",
+    "vendor/vscode/src/typings/*.d.ts"
+  ]
 }

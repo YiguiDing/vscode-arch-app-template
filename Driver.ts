@@ -1,4 +1,6 @@
 import { Duplex } from 'stream';
+import { Event, Emitter } from 'vs/base/common/event.js';
+import { Disposable } from 'vs/base/common/lifecycle.js';
 
 // ============================================================
 // Types
@@ -54,7 +56,7 @@ export const DEFAULT_TIMEOUT = 5000;
  * }
  * ```
  */
-export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = unknown> {
+export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = unknown> extends Disposable {
     // ---- State ----
 
     protected stream: Duplex | null = null;
@@ -62,10 +64,18 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
     protected pending: PendingCommand<TResponse> | null = null;
     protected timeout: number;
 
+    private _disposed = false;
+
     // Cached listener references so we can remove them on detach
     private _onData: ((chunk: Buffer) => void) | null = null;
     private _onClose: (() => void) | null = null;
     private _onError: ((err: Error) => void) | null = null;
+
+    // ---- Connection state event (replaces renderer-side polling) ----
+
+    protected readonly _onDidChangeConnection = this._register(new Emitter<boolean>());
+    /** Fires with `true` when connected, `false` when the connection is lost or closed. */
+    readonly onDidChangeConnection: Event<boolean> = this._onDidChangeConnection.event;
 
     // ---- Constructor ----
 
@@ -76,6 +86,7 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
      * @param timeout  Command timeout in ms (default 5000)
      */
     constructor(stream?: Duplex, timeout: number = DEFAULT_TIMEOUT) {
+        super();
         this.timeout = timeout;
         if (stream) {
             this.attachStream(stream);
@@ -103,6 +114,7 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
         stream.on('error', this._onError);
 
         this.stream = stream;
+        this._onDidChangeConnection.fire(true);
     }
 
     /**
@@ -114,6 +126,7 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
         // side-effects from destroy() don't race with our cleanup.
         this._rejectPending(new Error('Disconnected'));
 
+        const hadStream = this.stream !== null;
         if (this.stream) {
             const s = this.stream;
             this.stream = null;
@@ -125,6 +138,10 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
             if (!s.destroyed) {
                 s.destroy();
             }
+        }
+
+        if (hadStream) {
+            this._onDidChangeConnection.fire(false);
         }
     }
 
@@ -175,6 +192,9 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
      */
     protected sendCommand(...args: TArgs): Promise<TResponse> {
         return new Promise((resolve, reject) => {
+            if (this._disposed) {
+                return reject(new Error('Driver disposed'));
+            }
             if (!this.stream || this.stream.destroyed) {
                 return reject(new Error('Not connected'));
             }
@@ -263,6 +283,7 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
     private _onStreamClose(): void {
         this._rejectPending(new Error('Connection closed'));
         this.stream = null;
+        this._onDidChangeConnection.fire(false);
     }
 
     private _onStreamError(err: Error): void {
@@ -282,9 +303,14 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
     // Public helpers
     // ============================================================
 
+    /** Whether this driver has been disposed (no further commands accepted). */
+    get isDisposed(): boolean {
+        return this._disposed;
+    }
+
     /** Whether the underlying stream is connected and not destroyed */
     isConnected(): boolean {
-        return this.stream !== null && !this.stream.destroyed;
+        return !this._disposed && this.stream !== null && !this.stream.destroyed;
     }
 
     /** Disconnect from the device (detach + destroy stream) */
@@ -293,11 +319,27 @@ export abstract class Driver<TArgs extends unknown[] = unknown[], TResponse = un
     }
 
     /**
+     * Dispose the driver: detach the stream, reject pending commands, and
+     * prevent any further use. Idempotent.
+     */
+    override dispose(): void {
+        if (this._disposed) {
+            return;
+        }
+        this._disposed = true;
+        this.detachStream(); // fires onDidChangeConnection(false) if connected
+        super.dispose();
+    }
+
+    /**
      * Raw send — write arbitrary data without waiting for a response.
      * Useful for fire-and-forget commands or debugging.
      */
     send(data: Buffer | number[]): Promise<void> {
         return new Promise((resolve, reject) => {
+            if (this._disposed) {
+                return reject(new Error('Driver disposed'));
+            }
             if (!this.stream || this.stream.destroyed) {
                 return reject(new Error('Not connected'));
             }

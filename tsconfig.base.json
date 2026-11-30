@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "allowUnreachableCode": false,
+    "useDefineForClassFields": false,
+    "useUnknownInCatchVariables": false,
+    "paths": {
+      "vs/nls": ["./src/shims/vs.ts"],
+      "vs/nls.js": ["./src/shims/vs.ts"],
+      "vs/css": ["./src/shims/vs.ts"],
+      "vs/css.js": ["./src/shims/vs.ts"],
+      "vs/*": ["./vendor/vscode/src/vs/*"]
+    }
+  }
+}
