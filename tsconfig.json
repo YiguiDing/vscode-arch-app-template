@@ -8,11 +8,6 @@
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
     "src/shims/**/*.ts",
-    "scripts/**/*.ts",
-    "index.ts",
-    "selfTest.ts",
-    "Driver.ts",
-    "G1Camera.ts",
     "vite.config.ts",
     "vendor/vscode/src/typings/*.d.ts"
   ]

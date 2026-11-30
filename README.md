@@ -1,90 +1,50 @@
-# G1 相机控制
+# minimal-counter
 
-基于 G1 控制协议（`doc/接口控制协议.pdf`）的 Electron 桌面应用。
+最小的 **VSCode vs 基础层架构** Electron 应用——一个 Counter。状态住在主进程的
+`CounterService`,渲染进程通过 `ProxyChannel`(MessagePort 传输)调用并订阅变化。
 
-架构实验:本应用使用 **VSCode vs 基础层** 的四大机制重构(Disposable / Event / Registry / InstantiationService / IPC Channel),
-评估报告见 [`doc/vs-arch-experiment.md`](doc/vs-arch-experiment.md)。
+这是给大项目用的架构模板,四种机制各就各位:
 
-## 功能
+| 机制 | 落点 |
+|---|---|
+| Disposable | `CounterService extends Disposable`;窗口/通道/端口全部 `_register`;退出 = `container.dispose()` 一条链 |
+| Event | `Emitter<number>`(onDidChange)→ ProxyChannel 事件转发 → Vue `ref` |
+| DI | `createDecorator` + `ServiceCollection` + `createInstance(ElectronMain)`,构造器注入 |
+| IPC | `ProxyChannel.fromService`(main)↔ `ProxyChannel.toService<ICounterClient>`(renderer),零转发样板 |
 
-- **连接管理**：TCP 连接相机（默认 `192.168.1.1:8888`，WiFi 模式；网口默认 `192.168.1.64`）
-  - 连接状态由主进程事件推送,即时刷新(无轮询)
-- **快捷指令**：拍照 / 录像 / **设备重启** / 格式化卡 / 开/关 WiFi / 陀螺仪校准 / 放大缩小 / 彩色/黑白模式
-  - 指令元数据(标签、危险确认文案、预设参数)由主进程的 ActionRegistry 提供
-- **参数读写**：一键读取全部参数（照片、录像、系统、字符串），表格内直接修改并设置
-  - 参数定义由 ParamRegistry 管理(可动态注册/注销)
-- **日志面板**：实时显示主进程操作日志(经 log channel 推送)
-
-## 目录结构
+## 目录
 
 ```
 vendor/vscode/         git 子模块:microsoft/vscode @ 1.109.5(sparse: vs/base + platform/instantiation + platform/registry)
-G1Camera.ts            协议库（CRC8、报文构建/解析、参数与快捷指令 API）
-Driver.ts              通用流驱动基类(extends vs Disposable + Emitter)
-index.ts               CLI 示例入口（npm start）
-src/                   共 16 个文件
-  shared/ipc.ts        三端共享契约(ICameraClient / ILogClient / 数据类型 / 通道名)
+src/
+  shared/ipc.ts        ICounterClient 契约(主/渲染两侧共享,编译器强制同步)
   main/
-    main.ts            bootstrap(ServiceCollection + createInstance)+ ElectronMain(窗口/生命周期)
-    services.ts        LogService、CameraService(持有 G1Camera 实例)
-    registries.ts      ParamRegistry、ActionRegistry(vs/platform/registry)
-    ipc.ts             MessagePortServer(IPCServer + MessageChannelMain);通道由 ProxyChannel 生成
-  preload/index.ts     纯 MessagePort 转发(零业务)
-  renderer/
-    index.html / main.ts / App.vue / styles.css
-    services.ts        ProxyChannel.toService 代理客户端 + DI 小容器 + inject keys
-    composables.ts     useEvent(Event→ref)、useCameraStatus、useLogs
-    components/        QuickActions / ParamsTable / LogPanel
-  shims/vs.ts          vs/nls、vs/css 最小替身
-scripts/               协议验证脚本 + setup-vendor.ps1 + mock-camera-server.ts
-doc/                   协议文档 + 架构实验报告
+    main.ts            组合根(ServiceCollection)+ ElectronMain(窗口/生命周期/通道注册)
+    counterService.ts  计数服务(唯一业务代码)
+    ipc.ts             MessagePortServer(MessagePortMain → vs Protocol 的适配 + 连接接线)
+  preload/index.ts     纯 MessagePort 转发(6 行,零业务)
+  renderer/            Vue 3(App.vue + main.ts + styles.css)
+  shims/vs.ts          vs/nls、vs/css 替身
+scripts/setup-vendor.ps1   子模块安装(浅克隆 + sparse checkout,幂等)
 ```
-
-## 首次使用
-
-```bash
-npm install
-npm run setup        # 安装 vendor/vscode 子模块(浅克隆 + sparse checkout,可用 G1_GIT_PROXY 指定镜像)
-```
-
-> `npm run setup` 必须在克隆仓库后执行一次(子模块的 sparse 配置不随仓库分发)。
-> 国内网络访问 github 不稳定时,脚本默认回退到 `https://ghfast.top/` 代理,可用环境变量 `G1_GIT_PROXY` 覆盖。
 
 ## 使用
 
 ```bash
-npm run dev          # Vite dev server + Electron(renderer HMR,main/preload 改动自动重启)
-npm run mock         # 常驻 mock 相机服务端(127.0.0.1:8888),配合 dev 联调 UI
-npm run build        # 类型检查(tsc + vue-tsc)
-npm run smoke        # 冒烟测试:构建 + 隐藏窗口加载(exit=0 表示正常)
-npm run test:mock    # mock 相机端到端测试(含 dispose/事件断言)
-npm run test:proto   # 协议报文/响应/CRC 校验
-npm start            # 运行 CLI 示例 index.ts
+npm install
+npm run setup      # 一次性:安装 vendor/vscode(国内网络失败会自动走 ghfast.top 代理,G1_GIT_PROXY 可覆盖)
+npm run dev        # Vite dev server + Electron 自动启动;renderer HMR,main 改动自动重启
+npm run smoke      # 构建 + 隐藏窗口冒烟(exit 0 = 正常)
+npm run build      # 类型检查(tsc + vue-tsc)
 ```
 
-## 打包
+## 给大项目复制的注意事项
 
-```bash
-npm run dist
-```
-
-产物在 `release/`：
-
-- `G1相机控制 Setup 1.0.0.exe` — NSIS 安装包
-- `G1相机控制 1.0.0.exe` — 免安装便携版
-
-> 国内网络若下载 electron-builder 工具超时，先设置镜像：
->
-> ```powershell
-> $env:ELECTRON_BUILDER_BINARIES_MIRROR='https://npmmirror.com/mirrors/electron-builder-binaries/'
-> ```
-
-## 注意
-
-- 从 VS Code 集成终端启动时，若继承了 `ELECTRON_RUN_AS_NODE=1`，Electron 会退化以纯 Node 运行导致报错。启动前执行：
-  ```powershell
-  Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
-  ```
-- 相机重启后 TCP 连接会断开，属正常现象，约 10 秒后手动重新连接。
-- 当前未配置应用图标与代码签名，Windows 可能提示"未知发布者"。
-- 构建工具链:Vite 7(esbuild 系)。**不要升级到 Vite 8**——其 oxc 转译器不支持 legacy 装饰器,会破坏 vs 的依赖注入(详见实验报告)。
+- **锁定 Vite 7**:Vite 8 的 oxc 不转换 legacy 装饰器,会静默破坏 DI;esbuild 会丢弃参数装饰器,
+  故 main/preload 构建必须走 `tsLegacyDecorators()`(tsc 预转译,见 vite.config.ts)
+- **vite-plugin-electron 的 main/preload 构建用 `configFile: false`**,根配置的 plugins 不生效,
+  resolver 与转译插件必须放进每个内联 `vite` 配置
+- **自定义 resolver 返回的 id 必须正斜杠**(Windows 反斜杠会让同一文件加载两份 → DI 注入 undefined)
+- **`main.onstart` 必须把 Electron 的 cwd 指回仓库根**(Vite root 是 src/renderer)
+- DI 服务接口需声明 `readonly _serviceBrand: undefined`(类里 `declare`)
+- `vendor/vscode` 的 sparse 配置不随仓库分发,队友克隆后必须跑 `npm run setup`

@@ -1,88 +1,44 @@
 <script setup lang="ts">
-import { computed, provide, ref } from 'vue';
-import type { ICameraClient, ILogClient } from '../shared/ipc';
-import { useCameraStatus, useLogs } from './composables';
-import { cameraKey, logKey } from './services';
-import LogPanel from './components/LogPanel.vue';
-import ParamsTable from './components/ParamsTable.vue';
-import QuickActions from './components/QuickActions.vue';
+/*---------------------------------------------------------------------------------------------
+ *  Counter UI — state lives in the main process; every button calls through
+ *  the channel and the result arrives back both as the method return value
+ *  AND as the onDidChange event. The DisposableStore + onUnmounted pair keeps
+ *  the subscription leak-free.
+ *--------------------------------------------------------------------------------------------*/
 
-const props = defineProps<{
-	camera: ICameraClient;
-	log: ILogClient;
-}>();
+import { onMounted, onUnmounted, ref } from 'vue';
+import { DisposableStore } from 'vs/base/common/lifecycle.js';
+import type { ICounterClient } from '../shared/ipc';
 
-provide(cameraKey, props.camera);
-provide(logKey, props.log);
+const props = defineProps<{ counter: ICounterClient }>();
 
-// ---- toolbar: connection panel ----
+const count = ref(0);
+const store = new DisposableStore();
 
-const { connected } = useCameraStatus(props.camera);
-const { append } = useLogs(props.log);
+onMounted(async () => {
+	// seed with the current server value, then let events drive it
+	count.value = await props.counter.getCount();
+	store.add(props.counter.onDidChange((v) => { count.value = v; }));
+});
 
-const host = ref('192.168.1.1');
-const port = ref(8888);
-const busy = ref(false);
-const statusText = computed(() => (connected.value ? '已连接' : '未连接'));
+onUnmounted(() => {
+	store.dispose();
+});
 
-function errorMessage(err: unknown): string {
-	return err instanceof Error ? err.message : String(err);
-}
-
-async function onConnect(): Promise<void> {
-	const h = host.value.trim();
-	if (!h) {
-		append('error', '请输入相机 IP 地址');
-		return;
-	}
-	busy.value = true;
-	try {
-		await props.camera.connect(h, Number(port.value));
-	} catch (err) {
-		append('error', errorMessage(err));
-	} finally {
-		busy.value = false;
-	}
-}
-
-async function onDisconnect(): Promise<void> {
-	busy.value = true;
-	try {
-		await props.camera.disconnect();
-	} catch (err) {
-		append('error', errorMessage(err));
-	} finally {
-		busy.value = false;
-	}
+async function run(op: () => Promise<number>): Promise<void> {
+	count.value = await op();
 }
 </script>
 
 <template>
-	<header class="toolbar">
-		<div class="brand">
-			<h1>G1 相机控制</h1>
-			<span class="badge" :class="connected ? 'on' : 'off'">{{ statusText }}</span>
+	<div class="counter">
+		<h1>Counter</h1>
+		<p class="value">{{ count }}</p>
+		<div class="buttons">
+			<button @click="run(props.counter.decrement)">−1</button>
+			<button @click="run(props.counter.reset)">Reset</button>
+			<button @click="run(props.counter.increment)">+1</button>
 		</div>
-		<div class="connect-panel">
-			<input v-model="host" type="text" spellcheck="false" />
-			<input v-model.number="port" type="number" min="1" max="65535" />
-			<button class="btn primary" :disabled="busy" @click="onConnect">连接</button>
-			<button class="btn" :disabled="busy" @click="onDisconnect">断开</button>
-		</div>
-	</header>
-
-	<main class="content">
-		<section class="panel quick-panel">
-			<h2>快捷指令</h2>
-			<QuickActions />
-		</section>
-
-		<section class="panel params-panel">
-			<ParamsTable />
-		</section>
-
-		<section class="panel log-panel">
-			<LogPanel />
-		</section>
-	</main>
+		<p class="hint">状态存于主进程 CounterService，改动经 MessagePort 通道推回。</p>
+	</div>
 </template>

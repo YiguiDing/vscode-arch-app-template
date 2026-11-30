@@ -1,8 +1,7 @@
 {
-  "name": "g1-camera",
+  "name": "minimal-counter",
   "version": "1.0.0",
-  "description": "G1 Camera Control Protocol Client",
-  "author": "G1",
+  "description": "Minimal Electron app built on the VSCode vs base architecture (Disposable / Event / DI / ProxyChannel)",
   "main": "dist/main/main.js",
   "engines": {
     "node": ">=20.19"
@@ -10,47 +9,19 @@
   "scripts": {
     "setup": "powershell -ExecutionPolicy Bypass -File scripts/setup-vendor.ps1",
     "predev": "node -e \"require('fs').existsSync('vendor/vscode/src/vs/base/common/event.ts')||(console.error('缺少 vendor/vscode,请先 npm run setup'),process.exit(1))\"",
-    "start": "npx tsx index.ts",
     "build": "npx tsc -p tsconfig.json --noEmit && npx vue-tsc -p tsconfig.web.json --noEmit",
     "compile": "vite build",
     "dev": "vite",
-    "smoke": "npm run compile && electron . --smoke",
-    "test:mock": "npx tsx scripts/mock-camera-test.ts",
-    "test:proto": "npx tsx scripts/verify-packets.ts && npx tsx scripts/verify-responses.ts && npx tsx selfTest.ts",
-    "mock": "npx tsx scripts/mock-camera-server.ts",
-    "dist": "npm run compile && electron-builder --win"
+    "smoke": "npm run compile && electron . --smoke"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@vitejs/plugin-vue": "^6.0.11",
     "electron": "^45.4.1",
-    "electron-builder": "^26.18.0",
-    "tsx": "^4.23.15",
     "typescript": "~5.9",
     "vite": "^7.3.8",
     "vite-plugin-electron": "^1.2.0",
     "vue": "^3.5.46",
     "vue-tsc": "^3.3.14"
-  },
-  "build": {
-    "appId": "com.g1.cameracontrol",
-    "productName": "G1相机控制",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*"
-    ],
-    "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
-    }
   }
 }

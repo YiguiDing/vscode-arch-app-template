@@ -1,11 +1,12 @@
 /*---------------------------------------------------------------------------------------------
- *  Main entry + application object (bootstrap is just DI composition).
+ *  Main process — bootstrap (DI composition) + application object (window &
+ *  channels). The minimal vs-architecture shape:
  *
- *   1. initialize the registries from the protocol layer's static tables
- *   2. assemble the ServiceCollection
- *   3. createInstance(ElectronMain) — constructor injection resolves the rest
- *   4. on quit, dispose the container -> services -> camera (the whole
- *      dispose chain), instead of ad-hoc disconnect calls.
+ *    ServiceCollection  ->  createInstance(ElectronMain)  ->  ProxyChannel.fromService
+ *    (组合根,唯一接线点)     (构造器注入,装饰器声明依赖)        (服务对象即协议)
+ *
+ *  On quit, disposing the container disposes the services (and their
+ *  Emitters) — the whole dispose chain, with zero manual cleanup calls.
  *--------------------------------------------------------------------------------------------*/
 
 import { app, BrowserWindow } from 'electron';
@@ -15,11 +16,9 @@ import { ProxyChannel } from 'vs/base/parts/ipc/common/ipc.js';
 import { SyncDescriptor } from 'vs/platform/instantiation/common/descriptors.js';
 import { InstantiationService } from 'vs/platform/instantiation/common/instantiationService.js';
 import { ServiceCollection } from 'vs/platform/instantiation/common/serviceCollection.js';
-import { PARAM_DEFS } from '../../G1Camera';
 import { ChannelNames } from '../shared/ipc';
+import { CounterService, ICounterService } from './counterService';
 import { MessagePortServer } from './ipc';
-import { registerBuiltinActions, registerBuiltinParams } from './registries';
-import { CameraService, ICameraService, ILogService, LogService } from './services';
 
 export class ElectronMain extends Disposable {
 	private readonly portServer: MessagePortServer;
@@ -28,43 +27,30 @@ export class ElectronMain extends Disposable {
 	private mainWindow: BrowserWindow | null = null;
 	private readonly isSmoke = process.argv.includes('--smoke');
 
-	constructor(
-		@ICameraService private readonly camera: ICameraService,
-		@ILogService private readonly logService: ILogService,
-	) {
+	constructor(@ICounterService private readonly counter: ICounterService) {
 		super();
 
-		// ---- channel server: one channel per service, zero forwarding code ----
 		// ProxyChannel mirrors the service: events (onXxx) become listen(),
 		// everything else becomes call(). The renderer gets the same shape back
-		// via ProxyChannel.toService<ICameraClient>().
+		// via ProxyChannel.toService<ICounterClient>().
 		this.portServer = this._register(new MessagePortServer());
-		this.portServer.registerChannel(ChannelNames.camera, ProxyChannel.fromService(this.camera, this.channelDisposables));
-		// event-only view of the log service — no callable methods exposed
-		this.portServer.registerChannel(ChannelNames.log, ProxyChannel.fromService({ onDidLog: this.logService.onDidLog }, this.channelDisposables));
+		this.portServer.registerChannel(ChannelNames.counter, ProxyChannel.fromService(this.counter, this.channelDisposables));
 
 		this.registerAppLifecycle();
 		this.createWindow();
 	}
 
-	// ============================================================
-	// Window
-	// ============================================================
-
 	private createWindow(): void {
 		const win = new BrowserWindow({
-			width: 1024,
-			height: 760,
-			minWidth: 860,
-			minHeight: 600,
-			title: 'G1 相机控制',
+			width: 480,
+			height: 360,
+			title: 'Counter (vs architecture)',
 			autoHideMenuBar: true,
 			show: !this.isSmoke,
 			webPreferences: {
 				preload: path.join(__dirname, '../preload/index.js'),
 				contextIsolation: true,
 				nodeIntegration: false,
-				// sandbox: true keeps the preload minimal (only require('electron'))
 				sandbox: true,
 			},
 		});
@@ -109,11 +95,6 @@ export class ElectronMain extends Disposable {
 			const message = typeof ev?.message === 'string' ? ev.message : String(args[2] ?? '');
 			console.log(`[renderer:${level}] ${message}`);
 		});
-		(win.webContents as unknown as {
-			on: (ev: string, cb: (...args: unknown[]) => void) => void;
-		}).on('preload-error', (...args: unknown[]) => {
-			console.error(`PRELOAD_ERROR: ${String(args[1] ?? '')} ${String(args[2] ?? '')}`);
-		});
 		win.webContents.once('did-fail-load', (_e, code, desc) => {
 			console.error(`SMOKE_FAIL: ${code} ${desc}`);
 			app.exit(1);
@@ -124,10 +105,6 @@ export class ElectronMain extends Disposable {
 		});
 	}
 
-	// ============================================================
-	// App lifecycle — every listener registered for disposal
-	// ============================================================
-
 	private registerAppLifecycle(): void {
 		const onActivate = () => {
 			if (BrowserWindow.getAllWindows().length === 0) {
@@ -135,7 +112,6 @@ export class ElectronMain extends Disposable {
 			}
 		};
 		const onWindowAllClosed = () => {
-			void this.camera.disconnect();
 			if (process.platform !== 'darwin') {
 				app.quit();
 			}
@@ -149,15 +125,11 @@ export class ElectronMain extends Disposable {
 }
 
 // ============================================================
-// Bootstrap
+// Bootstrap — the only place where the object graph is assembled
 // ============================================================
 
-registerBuiltinParams(Object.values(PARAM_DEFS));
-registerBuiltinActions();
-
 const services = new ServiceCollection();
-services.set(ILogService, new SyncDescriptor(LogService));
-services.set(ICameraService, new SyncDescriptor(CameraService));
+services.set(ICounterService, new SyncDescriptor(CounterService));
 
 const instantiationService = new InstantiationService(services);
 
