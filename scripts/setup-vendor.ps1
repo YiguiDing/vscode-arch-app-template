@@ -79,8 +79,7 @@ if (-not (Test-Path (Join-Path $Vendor '.git'))) {
 # leading "/" marks single files / root-anchored entries in no-cone mode
 $patterns = @(
     '/src/vs/base',
-    '/src/vs/platform/instantiation',
-    '/src/vs/platform/registry',
+    '/src/vs/platform',
     '/src/vs/nls.ts',
     '/src/typings',
     '/LICENSE.txt'

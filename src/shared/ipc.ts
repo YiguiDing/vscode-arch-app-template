@@ -10,6 +10,18 @@
 import type { Event } from 'vs/base/common/event.js';
 import { createDecorator } from 'vs/platform/instantiation/common/instantiation.js';
 
+/**
+ * Command ids — the vs CommandsRegistry is the action layer of the main
+ * process; the UI triggers actions by id, never by calling methods directly.
+ * A typo is a compile error on both sides.
+ */
+export type CounterCommandId =
+	| 'counter.increment'
+	| 'counter.decrement'
+	| 'counter.reset'
+	| 'counter.bulk'
+	| 'counter.cancel';
+
 export interface ICounterClient {
 	/** Fires with the new value after every change (main-process Emitter, relayed by the channel). */
 	readonly onDidChange: Event<number>;
@@ -20,16 +32,15 @@ export interface ICounterClient {
 	// would type-lie on the renderer side (proxy returns a Promise).
 
 	getCount(): Promise<number>;
-	increment(): Promise<number>;
-	decrement(): Promise<number>;
-	reset(): Promise<number>;
+
+	/** Execute a command registered in the main process (vs/platform/commands). */
+	runCommand(id: CounterCommandId): Promise<number>;
 }
 
 // NOTE: no `_serviceBrand` marker on this interface on purpose — it is only
 // consumed as a registered INSTANCE (the renderer-side channel proxy), never
 // passed through `createInstance()`, so the compile-time DI marker is not
 // needed here (see the marker on ICounterService in src/main/counterService.ts).
-
 export const ICounterClient = createDecorator<ICounterClient>('app.counterClient');
 
 /** One channel per service, consumed by both ProxyChannel.fromService and toService. */

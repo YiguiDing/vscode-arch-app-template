@@ -5,19 +5,25 @@
  *    ServiceCollection  ->  createInstance(ElectronMain)  ->  ProxyChannel.fromService
  *    (组合根,唯一接线点)     (构造器注入,装饰器声明依赖)        (服务对象即协议)
  *
- *  On quit, disposing the container disposes the services (and their
- *  Emitters) — the whole dispose chain, with zero manual cleanup calls.
+ *  Platform mechanisms wired here:
+ *    log       vs/platform/log LogService + ConsoleLogger (INJECTED everywhere)
+ *    commands  CommandsRegistry (action layer, registered at bootstrap)
+ *    lifecycle handleVetos — quitting is vetoable while work is in flight
  *--------------------------------------------------------------------------------------------*/
 
 import { app, BrowserWindow } from 'electron';
 import * as path from 'node:path';
+import { onUnexpectedError } from 'vs/base/common/errors.js';
 import { Disposable, DisposableStore, MutableDisposable, toDisposable } from 'vs/base/common/lifecycle.js';
 import { ProxyChannel } from 'vs/base/parts/ipc/common/ipc.js';
 import { SyncDescriptor } from 'vs/platform/instantiation/common/descriptors.js';
 import { InstantiationService } from 'vs/platform/instantiation/common/instantiationService.js';
 import { ServiceCollection } from 'vs/platform/instantiation/common/serviceCollection.js';
+import { handleVetos } from 'vs/platform/lifecycle/common/lifecycle.js';
+import { ConsoleLogger, ILogService, LogLevel } from 'vs/platform/log/common/log.js';
+import { LogService } from 'vs/platform/log/common/logService.js';
 import { ChannelNames } from '../shared/ipc';
-import { CounterService, ICounterService } from './counterService';
+import { CounterService, ICounterService, registerCounterCommands } from './counterService';
 import { MessagePortServer } from './ipc';
 
 export class ElectronMain extends Disposable {
@@ -27,7 +33,10 @@ export class ElectronMain extends Disposable {
 	private mainWindow: BrowserWindow | null = null;
 	private readonly isSmoke = process.argv.includes('--smoke');
 
-	constructor(@ICounterService private readonly counter: ICounterService) {
+	constructor(
+		@ICounterService private readonly counter: ICounterService,
+		@ILogService private readonly log: ILogService,
+	) {
 		super();
 
 		// ProxyChannel mirrors the service: events (onXxx) become listen(),
@@ -42,8 +51,8 @@ export class ElectronMain extends Disposable {
 
 	private createWindow(): void {
 		const win = new BrowserWindow({
-			width: 480,
-			height: 360,
+			width: 520,
+			height: 400,
 			title: 'Counter (vs architecture)',
 			autoHideMenuBar: true,
 			show: !this.isSmoke,
@@ -128,15 +137,44 @@ export class ElectronMain extends Disposable {
 // Bootstrap — the only place where the object graph is assembled
 // ============================================================
 
+// vs/platform/log: vscode's own logger instead of a hand-written one
+const logService = new LogService(new ConsoleLogger(LogLevel.Info));
+
 const services = new ServiceCollection();
+services.set(ILogService, logService);
 services.set(ICounterService, new SyncDescriptor(CounterService));
 
 const instantiationService = new InstantiationService(services);
+
+// action layer: command ids -> handlers (handlers resolve services lazily)
+const commandDisposables = registerCounterCommands();
 
 app.whenReady().then(() => {
 	instantiationService.createInstance(ElectronMain);
 });
 
-app.on('before-quit', () => {
-	instantiationService.dispose();
+// lifecycle: quitting is vetoable while a bulk run is in flight
+// (vs/platform/lifecycle handleVetos — the mechanism behind vscode's
+// "are you sure you want to quit" flows)
+let quitConfirmed = false;
+app.on('before-quit', (e) => {
+	if (quitConfirmed) {
+		return;
+	}
+	e.preventDefault();
+
+	const counter = instantiationService.invokeFunction((accessor) => accessor.get(ICounterService));
+	// each veto is a boolean or a Promise<boolean>; true = veto the quit
+	void handleVetos([counter.isBusy()], onUnexpectedError).then((vetoed) => {
+		if (vetoed) {
+			logService.warn('quit vetoed: bulk increment still running');
+			return;
+		}
+		quitConfirmed = true;
+		// dispose chain: commands -> services (CounterService cancels bulk) -> log
+		commandDisposables.forEach((d) => d.dispose());
+		instantiationService.dispose();
+		logService.dispose();
+		app.quit();
+	});
 });
