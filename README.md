@@ -24,7 +24,8 @@ vendor/vscode/         git 子模块 @ 1.109.5(sparse: 完整 vs/base + vs/platf
 src/
   shared/ipc.ts        ICounterClient 契约 + CounterCommandId 命令联合类型(主/渲染共享)
   main/
-    main.ts            组合根(ServiceCollection/LogService/命令注册/退出否决)+ ElectronMain
+    main.ts            组合根:ServiceCollection/LogService/命令注册/退出否决(vetos)
+    electronMain.ts    应用对象:窗口、通道宿主(ProxyChannel)、smoke、app 生命周期
     counterService.ts  CounterService:状态、命令注册、可取消批量、isBusy
     ipc.ts             MessagePortServer(MessagePortMain → vs Protocol 适配 + 连接接线)
   preload/index.ts     纯 MessagePort 转发(零业务)
