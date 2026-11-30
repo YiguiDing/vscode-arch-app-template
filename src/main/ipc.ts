@@ -15,9 +15,7 @@ import { Emitter, Event } from 'vs/base/common/event.js';
 import { Disposable, type IDisposable } from 'vs/base/common/lifecycle.js';
 import { IPCServer, type ClientConnectionEvent, type IServerChannel } from 'vs/base/parts/ipc/common/ipc.js';
 import { Protocol } from 'vs/base/parts/ipc/common/ipc.mp.js';
-
-/** Port name used to hand the MessagePort to the renderer (forwarded by preload). */
-export const PORT_MESSAGE_CHANNEL = 'g1:port';
+import { PORT_MESSAGE_CHANNEL } from '../shared/ipc';
 
 function protocolFromMainPort(port: MessagePortMain): Protocol {
 	// MessagePortMain -> the MessagePort shape vs's Protocol expects

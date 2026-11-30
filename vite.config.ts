@@ -15,7 +15,7 @@ const rootDir = import.meta.dirname;
  */
 function tsLegacyDecorators(): Plugin {
 	return {
-		name: 'g1-ts-legacy-decorators',
+		name: 'ts-legacy-decorators',
 		enforce: 'pre',
 		transform(code, id) {
 			const file = id.split('?')[0];
@@ -49,7 +49,7 @@ function vsResolver(): Plugin {
 	const shims = path.resolve(rootDir, 'src/shims').replace(/\\/g, '/');
 	const vsRoot = path.resolve(rootDir, 'vendor/vscode/src/vs').replace(/\\/g, '/');
 	return {
-		name: 'g1-vs-resolver',
+		name: 'vs-resolver',
 		enforce: 'pre',
 		resolveId(source) {
 			if (/^vs\/(?:nls|css)(?:\.js)?$/.test(source)) {
@@ -74,7 +74,7 @@ function vsResolver(): Plugin {
  */
 function devCsp(): Plugin {
 	return {
-		name: 'g1-dev-csp',
+		name: 'dev-csp',
 		apply: 'serve',
 		transformIndexHtml(html) {
 			return html.replace(

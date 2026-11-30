@@ -4,7 +4,7 @@
 #   - shallow + blob:none partial clone (blobs fetched on demand)
 #   - sparse checkout limited to vs/base + platform/instantiation + platform/registry
 #   - pinned at tag 1.109.5
-#   - network: tries github.com directly first, falls back to the G1_GIT_PROXY
+#   - network: tries github.com directly first, falls back to the GIT_PROXY
 #     prefix (default https://ghfast.top/) for networks where github git access is blocked
 #
 # NOTE: sparse-checkout config lives in .git/info and is NOT shared via
@@ -22,7 +22,7 @@ $Vendor    = Join-Path $Repo 'vendor\vscode'
 $Tag       = '1.109.5'
 $DirectUrl = 'https://github.com/microsoft/vscode.git'
 $Git       = 'C:\app\Git\cmd\git.exe'
-$ProxyPrefix = if ($env:G1_GIT_PROXY) { $env:G1_GIT_PROXY } else { 'https://ghfast.top/' }
+$ProxyPrefix = if ($env:GIT_PROXY) { $env:GIT_PROXY } else { 'https://ghfast.top/' }
 
 # ---- preflight: git (not on PATH here; fall back to PATH if present) ----
 if (-not (Test-Path $Git)) {
@@ -53,7 +53,7 @@ if (-not (Test-Path (Join-Path $Vendor '.git'))) {
     $cloned = $false
     foreach ($url in @($DirectUrl, $ProxyUrl)) {
         foreach ($useFilter in @($true, $false)) {
-            if ($env:G1_GIT_FORCE_PROXY -and $url -eq $DirectUrl) { continue }
+            if ($env:GIT_FORCE_PROXY -and $url -eq $DirectUrl) { continue }
             if (Test-Path $Vendor) { Remove-Item -Recurse -Force $Vendor -ErrorAction SilentlyContinue }
             $filterArg = if ($useFilter) { @('--filter=blob:none') } else { @() }
             Write-Host "[setup-vendor] clone $url (blob-filter=$useFilter) ..."
@@ -63,7 +63,7 @@ if (-not (Test-Path (Join-Path $Vendor '.git'))) {
         }
         if ($cloned) { break }
     }
-    if (-not $cloned) { throw "git clone failed on every mirror - check network or set G1_GIT_PROXY" }
+    if (-not $cloned) { throw "git clone failed on every mirror - check network or set GIT_PROXY" }
 } else {
     Write-Host '[setup-vendor] vendor/vscode already exists, reusing'
     $FetchUrl = $DirectUrl

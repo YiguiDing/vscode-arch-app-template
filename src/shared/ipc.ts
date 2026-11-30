@@ -36,3 +36,6 @@ export const ICounterClient = createDecorator<ICounterClient>('app.counterClient
 export const ChannelNames = {
 	counter: 'counter',
 } as const;
+
+/** MessagePort handover channel name — main posts it, preload forwards it, renderer receives it. */
+export const PORT_MESSAGE_CHANNEL = 'app:port';

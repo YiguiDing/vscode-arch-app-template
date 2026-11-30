@@ -32,7 +32,7 @@ scripts/setup-vendor.ps1   子模块安装(浅克隆 + sparse checkout,幂等)
 
 ```bash
 npm install
-npm run setup      # 一次性:安装 vendor/vscode(国内网络失败会自动走 ghfast.top 代理,G1_GIT_PROXY 可覆盖)
+npm run setup      # 一次性:安装 vendor/vscode(国内网络失败会自动走 ghfast.top 代理,GIT_PROXY 可覆盖)
 npm run dev        # Vite dev server + Electron 自动启动;renderer HMR,main 改动自动重启
 npm run smoke      # 构建 + 隐藏窗口冒烟(exit 0 = 正常)
 npm run build      # 类型检查(tsc + vue-tsc)

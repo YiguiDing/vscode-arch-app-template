@@ -6,7 +6,7 @@
 import { createApp } from 'vue';
 import { ProxyChannel } from 'vs/base/parts/ipc/common/ipc.js';
 import { Client } from 'vs/base/parts/ipc/common/ipc.mp.js';
-import { ChannelNames, ICounterClient } from '../shared/ipc';
+import { ChannelNames, ICounterClient, PORT_MESSAGE_CHANNEL } from '../shared/ipc';
 import App from './App.vue';
 import './styles.css';
 
@@ -14,7 +14,7 @@ import './styles.css';
 function waitForMessagePort(): Promise<MessagePort> {
 	return new Promise((resolve) => {
 		const onMessage = (e: MessageEvent) => {
-			if (e.data === 'g1:port' && e.ports.length > 0) {
+			if (e.data === PORT_MESSAGE_CHANNEL && e.ports.length > 0) {
 				window.removeEventListener('message', onMessage);
 				resolve(e.ports[0]);
 			}
