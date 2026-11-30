@@ -15,10 +15,27 @@ import type { ICounterClient } from '../shared/ipc';
 export const ICounterService = createDecorator<ICounterService>('app.counterService');
 
 export interface ICounterService extends ICounterClient {
+	/**
+	 * Compile-time DI marker (vscode idiom, required on every service
+	 * interface consumed through `createInstance` + parameter decorators).
+	 *
+	 * Runtime injection is performed by the `@ICounterService` decorator
+	 * (it records the parameter index on the class) — this field does nothing
+	 * at runtime and `declare` emits no code. Its job is purely in the
+	 * overload resolution of `InstantiationService.createInstance`, whose
+	 * `GetLeadingNonServiceArgs` type strips trailing `BrandedService`
+	 * parameters (`{ _serviceBrand: undefined }`) from the constructor
+	 * signature; without it, `createInstance(ElectronMain)` would fail to
+	 * type-check with "expected 1 argument".
+	 *
+	 * See vs/platform/instantiation/common/instantiation.ts
+	 * (BrandedService / GetLeadingNonServiceArgs).
+	 */
 	readonly _serviceBrand: undefined;
 }
 
 export class CounterService extends Disposable implements ICounterService {
+	// zero-cost placeholder — emits nothing, satisfies the interface marker
 	declare readonly _serviceBrand: undefined;
 
 	private _count = 0;

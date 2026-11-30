@@ -14,11 +14,21 @@ export interface ICounterClient {
 	/** Fires with the new value after every change (main-process Emitter, relayed by the channel). */
 	readonly onDidChange: Event<number>;
 
+	// Cross-process calls are asynchronous by nature (request/response frames
+	// over the channel), so every method is Promise-typed even though the
+	// main-process implementation could be synchronous — a sync signature here
+	// would type-lie on the renderer side (proxy returns a Promise).
+
 	getCount(): Promise<number>;
 	increment(): Promise<number>;
 	decrement(): Promise<number>;
 	reset(): Promise<number>;
 }
+
+// NOTE: no `_serviceBrand` marker on this interface on purpose — it is only
+// consumed as a registered INSTANCE (the renderer-side channel proxy), never
+// passed through `createInstance()`, so the compile-time DI marker is not
+// needed here (see the marker on ICounterService in src/main/counterService.ts).
 
 export const ICounterClient = createDecorator<ICounterClient>('app.counterClient');
 
