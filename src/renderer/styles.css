@@ -48,7 +48,20 @@ button {
     transition: background 0.15s;
 }
 button:hover { background: #343a47; }
-button:first-child, button:last-child { background: var(--accent); border-color: var(--accent); }
-button:first-child:hover, button:last-child:hover { background: var(--accent-hover); }
+
+.primary-row button:first-child, .primary-row button:last-child {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+.primary-row button:first-child:hover, .primary-row button:last-child:hover {
+    background: var(--accent-hover);
+}
+
+button.secondary {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-dim);
+}
+button.secondary:hover { background: #2a2f3a; color: var(--text); }
 
 .hint { font-size: 12px; color: var(--text-dim); }

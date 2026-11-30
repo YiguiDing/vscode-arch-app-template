@@ -38,7 +38,7 @@ async function run(id: CounterCommandId): Promise<void> {
 	<div class="counter">
 		<h1>Counter</h1>
 		<p class="value">{{ count }}</p>
-		<div class="buttons">
+		<div class="buttons primary-row">
 			<button @click="run('counter.decrement')">−1</button>
 			<button @click="run('counter.reset')">Reset</button>
 			<button @click="run('counter.increment')">+1</button>
