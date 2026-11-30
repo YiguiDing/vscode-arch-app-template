@@ -25,8 +25,11 @@ onUnmounted(() => {
 	store.dispose();
 });
 
+// The display is event-driven (onDidChange): the call return value is only
+// used for confirmation/errors — in vs idiom the event is the single source
+// of state truth, so any mutation (from anywhere) updates the UI.
 async function run(op: () => Promise<number>): Promise<void> {
-	count.value = await op();
+	await op();
 }
 </script>
 
