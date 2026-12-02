@@ -42,13 +42,7 @@ export interface ICounterService extends ICounterClient {
 	 */
 	readonly _serviceBrand: undefined;
 
-	// command handlers (main-process only — not part of the channel contract)
-	increment(): number;
-	decrement(): number;
-	reset(): number;
-	bulkIncrement(): Promise<void>;
-	cancelBulk(): void;
-	/** true while a bulk run is in flight — drives the quit-veto in main.ts */
+	/** true while a bulk run is in flight — drives the quit-veto in main.ts (main-process only) */
 	isBusy(): boolean;
 }
 
@@ -87,19 +81,20 @@ export class CounterService extends Disposable implements ICounterService {
 		return this._count;
 	}
 
-	// ---- command handlers ----
+	// ---- trigger style A: direct cross-process function calls ----
+	// (also the command handlers' bodies — both trigger styles share these)
 
-	increment(): number {
+	async increment(): Promise<number> {
 		this._set(this._count + 1);
 		return this._count;
 	}
 
-	decrement(): number {
+	async decrement(): Promise<number> {
 		this._set(this._count - 1);
 		return this._count;
 	}
 
-	reset(): number {
+	async reset(): Promise<number> {
 		this._set(0);
 		return this._count;
 	}
@@ -132,7 +127,7 @@ export class CounterService extends Disposable implements ICounterService {
 		}
 	}
 
-	cancelBulk(): void {
+	async cancelBulk(): Promise<void> {
 		this._bulkCts?.cancel();
 	}
 

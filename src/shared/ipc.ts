@@ -33,7 +33,22 @@ export interface ICounterClient {
 
 	getCount(): Promise<number>;
 
-	/** Execute a command registered in the main process (vs/platform/commands). */
+	// ---- trigger style A: direct cross-process function calls ----
+	// One typed method per operation; ProxyChannel.fromService/toService
+	// forward them with zero glue code. (The original style — kept alongside
+	// the command layer below; both share the same onDidChange event.)
+
+	increment(): Promise<number>;
+	decrement(): Promise<number>;
+	reset(): Promise<number>;
+	bulkIncrement(): Promise<void>;
+	cancelBulk(): Promise<void>;
+
+	// ---- trigger style B: command ids (vs/platform/commands action layer) ----
+	// The UI can also trigger actions by id through the CommandsRegistry in
+	// the main process — useful when actions need metadata (menus, shortcuts,
+	// keybindings) or central interception. Same handlers underneath.
+
 	runCommand(id: CounterCommandId): Promise<number>;
 }
 
