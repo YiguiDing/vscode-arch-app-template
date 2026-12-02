@@ -1,5 +1,5 @@
 {
-  "name": "minimal-counter",
+  "name": "vscode-arch-app-template",
   "version": "1.0.0",
   "description": "Minimal Electron app built on the VSCode vs base architecture (Disposable / Event / DI / ProxyChannel)",
   "main": "dist/main/main.js",
